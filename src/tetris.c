@@ -305,7 +305,6 @@ static int g_font_size = 14;
 
 static const char *HINT_PLAY = "Arrows/WASD  -  Space drop  -  R reset";
 static const char *HINT_OVER = "Game Over - press R to restart";
-static int g_hint_x, g_over_x; // precomputed centered x positions
 
 static void fill_bg(uint32_t color) {
     for (int i = 0; i < g_w * g_h; i++) g_px[i] = color;
@@ -317,22 +316,6 @@ static void cell(int x, int y, uint32_t color) {
 
 static void text(int x, int y, const char *s, uint32_t color) {
     ui_draw_string(g_px, g_w, g_h, x, y, s, color);
-}
-
-// libui exposes no text-measurement helper and the font is proportional, so to
-// center text exactly we render it into a scratch buffer and measure the extent
-// of the pixels it actually touched.
-static int text_w(const char *s) {
-    int h = g_font_size * 2 + 8;
-    uint32_t *tmp = calloc((size_t)g_w * h, sizeof(uint32_t));
-    if (!tmp) return (int)(strlen(s) * g_font_size * 0.55f); // estimate fallback
-    ui_draw_string(tmp, g_w, h, 0, h / 3, s, 0xFFFFFFFF);
-    int max_x = 0;
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < g_w; x++)
-            if (tmp[y * g_w + x] & 0x00FFFFFFu) { if (x > max_x) max_x = x; }
-    free(tmp);
-    return max_x + 1;
 }
 
 static void draw_active(int rot, int px, int py, uint32_t color) {
@@ -367,9 +350,9 @@ static void game_paint(void) {
     // The compositor draws the window title bar ("Tetris"), so the content area
     // just shows the control hint / status line, centered along the top.
     if (game_over)
-        text(g_over_x, 16, HINT_OVER, C_RED);
+        ui_draw_text_centered(g_px, g_w, g_h, 16, HINT_OVER, C_RED);
     else
-        text(g_hint_x, 16, HINT_PLAY, C_MUTED);
+        ui_draw_text_centered(g_px, g_w, g_h, 16, HINT_PLAY, C_MUTED);
 
     // Board well
     ui_draw_panel(g_px, g_w, g_h, BOARD_X - 6, BOARD_Y - 6,
@@ -482,10 +465,6 @@ int main(int argc, char *argv[]) {
     }
     g_w = WIN_W;
     g_h = WIN_H;
-
-    // Measure the (proportional-font) hint strings once so they can be centered.
-    g_hint_x = (g_w - text_w(HINT_PLAY)) / 2;
-    g_over_x = (g_w - text_w(HINT_OVER)) / 2;
 
     nova_set_title(fd, surf_id, "Tetris");
 
